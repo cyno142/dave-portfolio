@@ -53,6 +53,8 @@ export interface AnimationWork {
   isStarter?: boolean;
   /** True only for works bundled directly in the app assets so visitors can watch immediately. */
   isBundled?: boolean;
+  /** Optional player backdrop for bundled clips so dark-background animations blend seamlessly. */
+  canvasBg?: 'white' | 'black';
 }
 
 export interface Inquiry {

@@ -807,7 +807,7 @@ export default function App() {
                   >
                     <div
                       className={`relative w-full overflow-hidden border-b-2 border-[#0a0a0a] aspect-[16/9] ${
-                        work.isBundled ? 'bg-white' : 'bg-[#0a0a0a]'
+                        work.isBundled && work.canvasBg !== 'black' ? 'bg-white' : 'bg-[#0a0a0a]'
                       }`}
                     >
                       {parsedMedia.kind === 'youtube' || parsedMedia.kind === 'vimeo' ? (
@@ -828,7 +828,7 @@ export default function App() {
                           preload="metadata"
                           loop={work.category === 'Loops'}
                           className={`w-full h-full object-contain ${
-                            work.isBundled ? 'bg-white' : 'bg-black'
+                            work.isBundled && work.canvasBg !== 'black' ? 'bg-white' : 'bg-black'
                           }`}
                         />
                       ) : (

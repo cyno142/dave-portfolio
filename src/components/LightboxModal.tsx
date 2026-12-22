@@ -128,7 +128,7 @@ export function LightboxModal({
               autoPlay={Boolean(work.isBundled)}
               loop={work.category === 'Loops'}
               playsInline
-              className={`w-full h-full object-contain ${work.isBundled ? 'bg-white' : 'bg-black'}`}
+              className={`w-full h-full object-contain ${work.isBundled && work.canvasBg !== 'black' ? 'bg-white' : 'bg-black'}`}
             />
           ) : (
             <div className="relative w-full h-full">
