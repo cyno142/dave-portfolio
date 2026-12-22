@@ -51,28 +51,8 @@ export interface AnimationWork {
   updatedAt?: Timestamp;
   /** True only for built-in starter samples shown before cloud items exist. */
   isStarter?: boolean;
-  /** True only for videos stored in local browser IndexedDB on this device. */
-  isLocal?: boolean;
   /** True only for works bundled directly in the app assets so visitors can watch immediately. */
   isBundled?: boolean;
-}
-
-export interface LocalVideoRecord {
-  id: string;
-  title: string;
-  category: AnimationCategory;
-  description: string;
-  year: number;
-  duration: string;
-  fps: string;
-  software: string;
-  featured: boolean;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
-  blob: Blob;
-  thumbnailBlob?: Blob;
-  createdAtMs: number;
 }
 
 export interface Inquiry {

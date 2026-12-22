@@ -131,13 +131,13 @@
         "videoUrl": {
           "type": "string",
           "maxLength": 500,
-          "pattern": "^(|https?://[^\\s]+|/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(mp4|webm|mov|m4v|ogv))$",
-          "description": "YouTube, Vimeo, direct video URL, or bundled animation path."
+          "pattern": "^(|https?://[^\\s]+|/videos/([a-zA-Z0-9_\\-]+/)*[a-zA-Z0-9_\\-]+\\.(mp4|webm|mov|m4v|ogv)|/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(mp4|webm|mov|m4v|ogv))$",
+          "description": "Static /videos/ path, YouTube/Vimeo embed URL, direct HTTPS video URL, or bundled animation path."
         },
         "thumbnailUrl": {
           "type": "string",
           "maxLength": 500,
-          "pattern": "^(|https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)|/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$",
+          "pattern": "^(|https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)|/videos/([a-zA-Z0-9_\\-]+/)*[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)|/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$",
           "description": "Preview frame image URL or bundled sketch path."
         },
         "featured": {

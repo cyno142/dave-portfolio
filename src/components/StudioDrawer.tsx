@@ -22,7 +22,6 @@ interface StudioDrawerProps {
   profile: Profile;
   cloudWorks: AnimationWork[];
   bundledWorks?: AnimationWork[];
-  localWorks: AnimationWork[];
   inquiries: Inquiry[];
   onClose: () => void;
   onAddNew: () => void;
@@ -42,7 +41,6 @@ export function StudioDrawer({
   profile,
   cloudWorks,
   bundledWorks = [],
-  localWorks,
   inquiries,
   onClose,
   onAddNew,
@@ -183,7 +181,7 @@ export function StudioDrawer({
                 : 'bg-white text-[#0a0a0a] hover:bg-[#f4f4f4]'
             }`}
           >
-            Works ({cloudWorks.length + bundledWorks.length + localWorks.length})
+            Works ({cloudWorks.length + bundledWorks.length})
           </button>
           <button
             type="button"
@@ -350,32 +348,6 @@ export function StudioDrawer({
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
-
-              {localWorks.length > 0 && (
-                <div className="pt-2 space-y-2">
-                  <h3 className="font-sketch text-lg font-bold">On this device</h3>
-                  <div className="divide-y divide-[#d4d4d4] border-y border-[#0a0a0a]">
-                    {localWorks.map((work) => (
-                      <div key={work.id} className="py-3 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-base truncate">{work.title}</p>
-                          <p className="text-xs text-[#525252]">
-                            Local video · {work.category} · {work.duration || '—'}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteWork(work)}
-                          aria-label="Remove local video"
-                          className="w-8 h-8 border border-[#0a0a0a] flex items-center justify-center cursor-pointer hover:bg-[#f0f0f0]"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
             </div>

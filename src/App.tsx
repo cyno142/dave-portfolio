@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   addDoc,
@@ -18,7 +18,6 @@ import { Check, Copy, Play, Plus, Search, SlidersHorizontal, X } from 'lucide-re
 import {
   AddWorkModal,
   type CloudAnimationPayload,
-  type LocalVideoPayload,
 } from './components/AddWorkModal';
 import { ContactSection } from './components/ContactSection';
 import { Header } from './components/Header';
@@ -48,14 +47,12 @@ import {
   signOutUser,
   testConnection,
 } from './lib/firebase';
-import { deleteLocalVideo, listLocalVideos, saveLocalVideo } from './lib/localVideos';
 import { parseVideoUrl, resolveContactHref } from './lib/video';
 import type {
   AnimationCategory,
   AnimationWork,
   Inquiry,
   InquiryStatus,
-  LocalVideoRecord,
   Profile,
 } from './types';
 
@@ -96,7 +93,6 @@ export default function App() {
 
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [cloudWorks, setCloudWorks] = useState<AnimationWork[]>([]);
-  const [localRecords, setLocalRecords] = useState<LocalVideoRecord[]>([]);
   const [hiddenBundledIds, setHiddenBundledIds] = useState<string[]>(() => readHiddenBundledIds());
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [loadingWorks, setLoadingWorks] = useState(true);
@@ -113,8 +109,6 @@ export default function App() {
 
   const [linkCopied, setLinkCopied] = useState(false);
   const [toast, setToast] = useState('');
-
-  const objectUrlsRef = useRef<string[]>([]);
 
   const isAdmin = Boolean(
     user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
@@ -174,63 +168,6 @@ export default function App() {
       setPendingDelete(null);
     }
   }, [isAdmin]);
-
-  // Load local device videos only when verified owner is signed in
-  const reloadLocalVideos = useCallback(async () => {
-    if (!isAdmin) {
-      setLocalRecords([]);
-      return;
-    }
-    const records = await listLocalVideos();
-    setLocalRecords(records);
-  }, [isAdmin]);
-
-  useEffect(() => {
-    if (!authReady) return;
-    reloadLocalVideos();
-  }, [authReady, reloadLocalVideos]);
-
-  // Turn IndexedDB blobs into playable object URLs and clean them up safely
-  const localWorks = useMemo<AnimationWork[]>(() => {
-    objectUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
-    const created: string[] = [];
-
-    const mapped = localRecords.map((rec, idx) => {
-      const videoUrl = URL.createObjectURL(rec.blob);
-      created.push(videoUrl);
-      let thumbUrl = '';
-      if (rec.thumbnailBlob) {
-        thumbUrl = URL.createObjectURL(rec.thumbnailBlob);
-        created.push(thumbUrl);
-      }
-      return {
-        id: rec.id,
-        title: rec.title,
-        category: rec.category,
-        description: rec.description,
-        year: rec.year,
-        duration: rec.duration,
-        fps: rec.fps,
-        software: rec.software,
-        videoUrl,
-        thumbnailUrl: thumbUrl,
-        featured: rec.featured,
-        published: false,
-        sortOrder: idx,
-        ownerId: 'local-device',
-        isLocal: true,
-      };
-    });
-
-    objectUrlsRef.current = created;
-    return mapped;
-  }, [localRecords]);
-
-  useEffect(() => {
-    return () => {
-      objectUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
-    };
-  }, []);
 
   // Load public studio profile (readable by all visitors)
   const loadProfile = useCallback(async () => {
@@ -311,11 +248,10 @@ export default function App() {
     );
   }, [cloudWorks, hiddenBundledIds, isAdmin]);
 
-  // Displayed works: owner sees local device uploads + bundled + all cloud works; visitors see bundled + published cloud works
+  // Displayed works: bundled static clips + Firestore animations (published only for visitors)
   const allDisplayedWorks = useMemo<AnimationWork[]>(() => {
-    const shared = sortWorks([...visibleBundledWorks, ...cloudWorks]);
-    return isAdmin ? [...localWorks, ...shared] : shared;
-  }, [cloudWorks, localWorks, visibleBundledWorks, isAdmin]);
+    return sortWorks([...visibleBundledWorks, ...cloudWorks]);
+  }, [cloudWorks, visibleBundledWorks]);
 
   const flipbookFrames = useMemo(
     () =>
@@ -458,44 +394,9 @@ export default function App() {
     [user, isAdmin, loadWorks, showToast]
   );
 
-  const handleSaveLocalVideo = useCallback(
-    async (payload: LocalVideoPayload) => {
-      if (!isAdmin) return;
-      const record: LocalVideoRecord = {
-        id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        title: payload.title,
-        category: payload.category,
-        description: payload.description,
-        year: payload.year,
-        duration: payload.duration,
-        fps: payload.fps,
-        software: payload.software,
-        featured: payload.featured,
-        fileName: payload.file.name,
-        mimeType: payload.file.type,
-        sizeBytes: payload.file.size,
-        blob: payload.file,
-        thumbnailBlob: payload.thumbnailBlob,
-        createdAtMs: Date.now(),
-      };
-      await saveLocalVideo(record);
-      await reloadLocalVideos();
-      showToast('Video saved on this device.');
-    },
-    [isAdmin, reloadLocalVideos, showToast]
-  );
-
   const confirmDeleteWork = useCallback(
     async (work: AnimationWork) => {
       if (!isAdmin) return;
-      if (work.isLocal) {
-        await deleteLocalVideo(work.id);
-        await reloadLocalVideos();
-        if (activeWorkId === work.id) setActiveWorkId(null);
-        setPendingDelete(null);
-        showToast('Local video removed.');
-        return;
-      }
       if (work.isBundled) {
         setHiddenBundledIds((prev) => {
           const next = prev.includes(work.id) ? prev : [...prev, work.id];
@@ -522,12 +423,12 @@ export default function App() {
         handleFirestoreError(err, OperationType.DELETE, path);
       }
     },
-    [activeWorkId, isAdmin, loadWorks, reloadLocalVideos, showToast]
+    [activeWorkId, isAdmin, loadWorks, showToast]
   );
 
   const handleTogglePublished = useCallback(
     async (work: AnimationWork) => {
-      if (!isAdmin || work.isLocal) return;
+      if (!isAdmin) return;
       const path = `animations/${work.id}`;
       try {
         await updateDoc(doc(db, 'animations', work.id), {
@@ -544,7 +445,7 @@ export default function App() {
 
   const handleToggleFeatured = useCallback(
     async (work: AnimationWork) => {
-      if (!isAdmin || work.isLocal) return;
+      if (!isAdmin) return;
       const path = `animations/${work.id}`;
       try {
         await updateDoc(doc(db, 'animations', work.id), {
@@ -640,7 +541,7 @@ export default function App() {
     'ink studies',
   ];
 
-  const publicWorkCount = allDisplayedWorks.filter((w) => w.published || w.isLocal).length;
+  const publicWorkCount = allDisplayedWorks.filter((w) => w.published).length;
 
   return (
     <div id="top" className="min-h-screen bg-white text-[#0a0a0a] flex flex-col">
@@ -896,79 +797,93 @@ export default function App() {
                         ? 'lg:col-span-4'
                         : altSpan;
 
-                const hasPlayable = Boolean(work.videoUrl.trim());
+                const parsedMedia = parseVideoUrl(work.videoUrl);
+                const hasPlayable = parsedMedia.kind === 'direct' || parsedMedia.kind === 'youtube' || parsedMedia.kind === 'vimeo';
 
                 return (
                   <article
                     key={work.id}
                     className={`${finalSpan} sketch-card flex flex-col overflow-hidden group`}
                   >
+                    <div
+                      className={`relative w-full overflow-hidden border-b-2 border-[#0a0a0a] aspect-[16/9] ${
+                        work.isBundled ? 'bg-white' : 'bg-[#0a0a0a]'
+                      }`}
+                    >
+                      {parsedMedia.kind === 'youtube' || parsedMedia.kind === 'vimeo' ? (
+                        <iframe
+                          src={parsedMedia.embedUrl}
+                          title={work.title}
+                          loading="lazy"
+                          className="w-full h-full border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      ) : parsedMedia.kind === 'direct' ? (
+                        <video
+                          src={parsedMedia.src}
+                          poster={work.thumbnailUrl || undefined}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          loop={work.category === 'Loops'}
+                          className={`w-full h-full object-contain ${
+                            work.isBundled ? 'bg-white' : 'bg-black'
+                          }`}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setActiveWorkId(work.id)}
+                          className="relative w-full h-full block cursor-pointer"
+                          aria-label={`View ${work.title}`}
+                        >
+                          <SketchImage
+                            src={work.thumbnailUrl}
+                            alt={work.title}
+                            fit={work.isBundled ? 'contain' : 'cover'}
+                            className="transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        </button>
+                      )}
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => setActiveWorkId(work.id)}
-                      className="flex flex-col flex-1 text-left cursor-pointer"
+                      className="p-5 flex-1 flex flex-col justify-between gap-3 text-left cursor-pointer hover:bg-[#fafafa] transition-colors"
                     >
-                      <div
-                        className={`relative w-full overflow-hidden border-b-2 border-[#0a0a0a] ${
-                          work.isBundled ? 'bg-white' : 'bg-[#f4f4f4]'
-                        } ${
-                          index === 0 && filteredWorks.length >= 3 && categoryFilter === 'All'
-                            ? 'aspect-[16/10]'
-                            : 'aspect-[4/3]'
-                        }`}
-                      >
-                        <SketchImage
-                          src={work.thumbnailUrl}
-                          alt={work.title}
-                          fit={work.isBundled ? 'contain' : 'cover'}
-                          className="transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                          <span className="w-12 h-12 bg-white text-[#0a0a0a] border-2 border-[#0a0a0a] shadow-[3px_3px_0px_#0a0a0a] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Play className="w-5 h-5 fill-current ml-0.5" />
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="p-5 flex-1 flex flex-col justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#525252] mb-1.5 tabular-nums">
-                            <span>{work.category}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{work.year}</span>
-                            {work.duration && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span>{work.duration}</span>
-                              </>
-                            )}
-                            {work.isLocal && isAdmin && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-[#0a0a0a]">Local video</span>
-                              </>
-                            )}
-                            {!work.published && !work.isLocal && isAdmin && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-[#0a0a0a]">Draft</span>
-                              </>
-                            )}
-                          </div>
-                          <h3 className="font-sketch text-2xl font-bold leading-snug text-[#0a0a0a] group-hover:underline underline-offset-4">
-                            {work.title}
-                          </h3>
-                          {work.description && (
-                            <p className="mt-2 text-base text-[#404040] line-clamp-2 leading-relaxed">
-                              {work.description}
-                            </p>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#525252] mb-1.5 tabular-nums">
+                          <span>{work.category}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{work.year}</span>
+                          {work.duration && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{work.duration}</span>
+                            </>
+                          )}
+                          {!work.published && isAdmin && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#0a0a0a]">Draft</span>
+                            </>
                           )}
                         </div>
-
-                        <p className="text-xs text-[#525252] pt-2 border-t border-[#e5e5e5]">
-                          {hasPlayable ? 'Click to play video' : 'Click to view frame'}
-                        </p>
+                        <h3 className="font-sketch text-2xl font-bold leading-snug text-[#0a0a0a] group-hover:underline underline-offset-4">
+                          {work.title}
+                        </h3>
+                        {work.description && (
+                          <p className="mt-2 text-base text-[#404040] line-clamp-2 leading-relaxed">
+                            {work.description}
+                          </p>
+                        )}
                       </div>
+
+                      <p className="text-xs text-[#525252] pt-2 border-t border-[#e5e5e5]">
+                        {hasPlayable ? 'Open full viewer & notes' : 'Click to view frame'}
+                      </p>
                     </button>
                   </article>
                 );
@@ -1017,6 +932,7 @@ export default function App() {
                   src={parsedShowreel.src}
                   controls
                   playsInline
+                  preload="metadata"
                   className="w-full h-full object-contain bg-black"
                 />
               </div>
@@ -1247,7 +1163,6 @@ export default function App() {
             setEditingWork(null);
           }}
           onSaveCloud={handleSaveCloudWork}
-          onSaveLocal={handleSaveLocalVideo}
           nextSortOrder={nextSortOrder}
         />
       )}
@@ -1260,7 +1175,6 @@ export default function App() {
           profile={profile}
           cloudWorks={cloudWorks}
           bundledWorks={visibleBundledWorks}
-          localWorks={localWorks}
           inquiries={inquiries}
           onClose={() => setStudioOpen(false)}
           onAddNew={() => {
@@ -1308,7 +1222,9 @@ export default function App() {
             </div>
             <p className="text-base text-[#262626]">
               “{pendingDelete.title}” will be removed
-              {pendingDelete.isLocal ? ' from this browser.' : ' from your published portfolio.'}
+              {pendingDelete.isBundled
+                ? ' from view in this browser (remove it from source code to delete permanently).'
+                : ' from your published portfolio.'}
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button

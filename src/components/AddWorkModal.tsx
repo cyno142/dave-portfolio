@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link2, Upload, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { X } from 'lucide-react';
+import { ANIMATION_CATEGORIES, FIELD_LIMITS } from '../lib/constants';
 import {
-  ANIMATION_CATEGORIES,
-  FIELD_LIMITS,
-} from '../lib/constants';
-import {
-  extractVideoMeta,
-  formatBytes,
   isValidOptionalThumbUrl,
   isValidOptionalVideoUrl,
+  normalizeVideoUrlForSave,
   parseVideoUrl,
 } from '../lib/video';
 import type { AnimationCategory, AnimationWork } from '../types';
@@ -29,19 +25,6 @@ export interface CloudAnimationPayload {
   sortOrder: number;
 }
 
-export interface LocalVideoPayload {
-  title: string;
-  category: AnimationCategory;
-  description: string;
-  year: number;
-  duration: string;
-  fps: string;
-  software: string;
-  featured: boolean;
-  file: File;
-  thumbnailBlob?: Blob;
-}
-
 interface AddWorkModalProps {
   open: boolean;
   editingWork: AnimationWork | null;
@@ -50,8 +33,21 @@ interface AddWorkModalProps {
   onSignIn: () => Promise<void>;
   onClose: () => void;
   onSaveCloud: (payload: CloudAnimationPayload) => Promise<void>;
-  onSaveLocal: (payload: LocalVideoPayload) => Promise<void>;
   nextSortOrder: number;
+}
+
+function formatSaveError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || 'Unknown error');
+  try {
+    const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
+    if (parsed && typeof parsed.error === 'string') {
+      const target = parsed.path ? ` (${parsed.path})` : '';
+      return `Could not save to Firestore${target}: ${parsed.error}`;
+    }
+  } catch {
+    // Plain error message
+  }
+  return raw;
 }
 
 export function AddWorkModal({
@@ -62,36 +58,26 @@ export function AddWorkModal({
   onSignIn,
   onClose,
   onSaveCloud,
-  onSaveLocal,
   nextSortOrder,
 }: AddWorkModalProps) {
-  const [mode, setMode] = useState<'link' | 'file'>('link');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<AnimationCategory>('2D Shorts');
   const [description, setDescription] = useState('');
   const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [duration, setDuration] = useState('00:30');
+  const [duration, setDuration] = useState('');
   const [fps, setFps] = useState('12 fps on 2s');
-  const [software, setSoftware] = useState('Pencil, Paper & TVPaint');
+  const [software, setSoftware] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
-  const [thumbnailUrl, setThumbnailUrl] = useState<string>('');
+  const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [featured, setFeatured] = useState(false);
   const [published, setPublished] = useState(true);
-
-  const [file, setFile] = useState<File | null>(null);
-  const [fileThumbBlob, setFileThumbBlob] = useState<Blob | undefined>(undefined);
-  const [fileThumbPreview, setFileThumbPreview] = useState<string>('');
-  const [processingFile, setProcessingFile] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError('');
     if (editingWork) {
-      setMode('link');
       setTitle(editingWork.title);
       setCategory(editingWork.category);
       setDescription(editingWork.description);
@@ -103,10 +89,7 @@ export function AddWorkModal({
       setThumbnailUrl(editingWork.thumbnailUrl || '');
       setFeatured(editingWork.featured);
       setPublished(editingWork.published);
-      setFile(null);
-      setFileThumbBlob(undefined);
     } else {
-      setMode(isAdmin ? 'link' : 'file');
       setTitle('');
       setCategory('2D Shorts');
       setDescription('');
@@ -118,20 +101,8 @@ export function AddWorkModal({
       setThumbnailUrl('');
       setFeatured(false);
       setPublished(true);
-      setFile(null);
-      setFileThumbBlob(undefined);
     }
-  }, [open, editingWork, isAdmin]);
-
-  useEffect(() => {
-    if (!fileThumbBlob) {
-      setFileThumbPreview('');
-      return;
-    }
-    const url = URL.createObjectURL(fileThumbBlob);
-    setFileThumbPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [fileThumbBlob]);
+  }, [open, editingWork]);
 
   useEffect(() => {
     if (!open) return;
@@ -145,6 +116,7 @@ export function AddWorkModal({
   if (!open) return null;
 
   const parsedPreview = parseVideoUrl(videoUrl);
+  const normalizedVideoUrl = normalizeVideoUrlForSave(videoUrl);
 
   const handleVideoUrlChange = (val: string) => {
     setVideoUrl(val);
@@ -154,41 +126,14 @@ export function AddWorkModal({
     }
   };
 
-  const handleFilePicked = async (picked: File | null) => {
-    setError('');
-    if (!picked) {
-      setFile(null);
-      setFileThumbBlob(undefined);
-      return;
-    }
-    if (!picked.type.startsWith('video/')) {
-      setError('Please pick a video file (MP4, WebM, or MOV).');
-      return;
-    }
-    if (picked.size > 250 * 1024 * 1024) {
-      setError('Video file must be under 250 MB for browser preview storage.');
-      return;
-    }
-    setFile(picked);
-    if (!title.trim()) {
-      const cleaned = picked.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      setTitle(cleaned.slice(0, FIELD_LIMITS.titleMax));
-    }
-    setProcessingFile(true);
-    try {
-      const meta = await extractVideoMeta(picked);
-      if (meta.duration && meta.duration !== '00:00') {
-        setDuration(meta.duration);
-      }
-      setFileThumbBlob(meta.thumbnailBlob);
-    } finally {
-      setProcessingFile(false);
-    }
-  };
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!isAdmin) {
+      setError('Sign in with the verified portfolio owner account (royalblaq5@gmail.com) to save animations to Firestore.');
+      return;
+    }
 
     const cleanTitle = title.trim();
     if (!cleanTitle) {
@@ -209,47 +154,29 @@ export function AddWorkModal({
       return;
     }
 
-    if (mode === 'file') {
-      if (!file) {
-        setError('Select an MP4, WebM, or MOV video file to upload.');
-        return;
-      }
-      setSubmitting(true);
-      try {
-        await onSaveLocal({
-          title: cleanTitle,
-          category,
-          description: description.trim(),
-          year: cleanYear,
-          duration: duration.trim().slice(0, FIELD_LIMITS.durationMax),
-          fps: fps.trim().slice(0, FIELD_LIMITS.fpsMax),
-          software: software.trim().slice(0, FIELD_LIMITS.softwareMax),
-          featured,
-          file,
-          thumbnailBlob: fileThumbBlob,
-        });
-        onClose();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not save video on this device.');
-      } finally {
-        setSubmitting(false);
-      }
+    const rawVideoUrl = videoUrl.trim();
+    if (!rawVideoUrl) {
+      setError('Enter a static repo video path (e.g. /videos/run-cycle.mp4), YouTube URL, or direct HTTPS .mp4 link.');
+      return;
+    }
+    if (!isValidOptionalVideoUrl(rawVideoUrl)) {
+      setError('Video Path or URL must be a /videos/... path (like /videos/run-cycle.mp4) or a valid https:// / http:// link.');
       return;
     }
 
-    if (!isAdmin) {
-      setError('Sign in as Dave (portfolio owner) to publish shareable cloud video links.');
+    const cleanVideoUrl = normalizeVideoUrlForSave(rawVideoUrl);
+    if (cleanVideoUrl.length > FIELD_LIMITS.urlMax) {
+      setError(`Video Path or URL must be ${FIELD_LIMITS.urlMax} characters or fewer.`);
       return;
     }
 
-    const cleanVideoUrl = videoUrl.trim();
     const cleanThumbUrl = thumbnailUrl.trim();
-    if (cleanVideoUrl && !isValidOptionalVideoUrl(cleanVideoUrl)) {
-      setError('Video link must start with https://, http://, or use a bundled /assets/aistudio/ video path.');
+    if (cleanThumbUrl && !isValidOptionalThumbUrl(cleanThumbUrl)) {
+      setError('Cover image URL must start with https://, http://, or use a valid static path under /videos/ or /assets/aistudio/.');
       return;
     }
-    if (cleanThumbUrl && !isValidOptionalThumbUrl(cleanThumbUrl)) {
-      setError('Thumbnail URL must start with https://, http://, or use a bundled image path.');
+    if (cleanThumbUrl.length > FIELD_LIMITS.urlMax) {
+      setError(`Cover image URL must be ${FIELD_LIMITS.urlMax} characters or fewer.`);
       return;
     }
 
@@ -264,15 +191,15 @@ export function AddWorkModal({
         duration: duration.trim().slice(0, FIELD_LIMITS.durationMax),
         fps: fps.trim().slice(0, FIELD_LIMITS.fpsMax),
         software: software.trim().slice(0, FIELD_LIMITS.softwareMax),
-        videoUrl: cleanVideoUrl.slice(0, FIELD_LIMITS.urlMax),
-        thumbnailUrl: cleanThumbUrl.slice(0, FIELD_LIMITS.urlMax),
+        videoUrl: cleanVideoUrl,
+        thumbnailUrl: cleanThumbUrl,
         featured,
         published,
         sortOrder: editingWork ? editingWork.sortOrder : nextSortOrder,
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save animation to portfolio.');
+      setError(formatSaveError(err));
     } finally {
       setSubmitting(false);
     }
@@ -306,53 +233,18 @@ export function AddWorkModal({
 
         {/* Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
-          {!editingWork && (
-            <div className="grid grid-cols-2 border-2 border-[#0a0a0a]" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'link'}
-                onClick={() => setMode('link')}
-                className={`py-2.5 px-4 flex items-center justify-center gap-2 text-base whitespace-nowrap cursor-pointer transition-colors ${
-                  mode === 'link'
-                    ? 'bg-[#0a0a0a] text-white'
-                    : 'bg-white text-[#0a0a0a] hover:bg-[#f5f5f5]'
-                }`}
-              >
-                <Link2 className="w-4 h-4" />
-                Video link (shareable)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'file'}
-                onClick={() => setMode('file')}
-                className={`py-2.5 px-4 flex items-center justify-center gap-2 text-base whitespace-nowrap cursor-pointer border-l-2 border-[#0a0a0a] transition-colors ${
-                  mode === 'file'
-                    ? 'bg-[#0a0a0a] text-white'
-                    : 'bg-white text-[#0a0a0a] hover:bg-[#f5f5f5]'
-                }`}
-              >
-                <Upload className="w-4 h-4" />
-                Video file (this device)
-              </button>
-            </div>
-          )}
-
-          {mode === 'link' && !isAdmin && (
+          {!isAdmin && (
             <div className="border-2 border-[#0a0a0a] bg-[#f7f7f7] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <p className="text-sm text-[#262626]">
                 {isSignedIn
-                  ? 'Only Dave’s owner account can publish online video links. You can still upload a video file to preview on this device.'
-                  : 'Sign in with Dave’s Google account to save shareable links so anyone opening your portfolio link can watch them.'}
+                  ? 'Only the verified owner account (royalblaq5@gmail.com) can save animations to Firestore.'
+                  : 'Sign in with Google as royalblaq5@gmail.com to save animations to Firestore.'}
               </p>
               {!isSignedIn && (
                 <button
                   type="button"
                   onClick={() => {
-                    onSignIn().catch((err) =>
-                      setError(err instanceof Error ? err.message : 'Sign-in failed.')
-                    );
+                    onSignIn().catch((err) => setError(formatSaveError(err)));
                   }}
                   className="sketch-btn-primary px-4 py-2 text-sm whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -362,106 +254,60 @@ export function AddWorkModal({
             </div>
           )}
 
-          {mode === 'file' && (
-            <div className="space-y-3">
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const dropped = e.dataTransfer.files?.[0] ?? null;
-                  handleFilePicked(dropped);
-                }}
-                className="border-2 border-dashed border-[#0a0a0a] bg-[#fafafa] p-6 text-center cursor-pointer hover:bg-[#f0f0f0] transition-colors"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime,video/*"
-                  className="hidden"
-                  onChange={(e) => handleFilePicked(e.target.files?.[0] ?? null)}
-                />
-                <Upload className="w-7 h-7 mx-auto mb-2 stroke-[1.75]" />
-                {file ? (
-                  <div>
-                    <p className="text-base font-bold text-[#0a0a0a]">{file.name}</p>
-                    <p className="text-sm text-[#525252] tabular-nums">
-                      {formatBytes(file.size)} · Click to swap file
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-base text-[#0a0a0a]">Drop an animation video or click to browse</p>
-                    <p className="text-sm text-[#525252]">MP4, WebM, or MOV · up to 250 MB</p>
-                  </div>
-                )}
-              </div>
-
-              {processingFile && (
-                <p className="text-sm text-[#525252]">Capturing monochrome preview frame…</p>
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="work-video-url" className="block text-sm text-[#262626] mb-1">
+                Video Path or URL
+              </label>
+              <input
+                id="work-video-url"
+                type="text"
+                required
+                value={videoUrl}
+                onChange={(e) => handleVideoUrlChange(e.target.value)}
+                placeholder="/videos/run-cycle.mp4 or https://youtu.be/... or https://.../clip.mp4"
+                maxLength={FIELD_LIMITS.urlMax}
+                className="sketch-input"
+              />
+              {videoUrl.trim() && parsedPreview.kind === 'youtube' && (
+                <p className="mt-1.5 text-xs text-[#262626]">
+                  YouTube link detected — will save as embed:{' '}
+                  <span className="font-semibold break-all">{normalizedVideoUrl}</span>
+                </p>
               )}
-
-              {fileThumbPreview && (
-                <div className="aspect-[16/9] max-h-40 w-full border-2 border-[#0a0a0a] overflow-hidden">
-                  <img
-                    src={fileThumbPreview}
-                    alt="Captured video preview frame"
-                    className="w-full h-full object-cover monochrome-art"
-                  />
-                </div>
+              {videoUrl.trim() && parsedPreview.kind === 'vimeo' && (
+                <p className="mt-1.5 text-xs text-[#262626]">Vimeo embed detected.</p>
               )}
-
-              <p className="text-xs text-[#525252]">
-                Saved in this browser only for fast screening. To share a video with people you send
-                the link to, switch to the Video link tab and paste a YouTube, Vimeo, or direct MP4 URL.
+              {videoUrl.trim() && parsedPreview.kind === 'direct' && (
+                <p className="mt-1.5 text-xs text-[#262626]">
+                  Direct video path/URL detected — will play with HTML5 video controls.
+                </p>
+              )}
+              {videoUrl.trim() && parsedPreview.kind === 'unknown' && (
+                <p className="mt-1.5 text-xs text-[#0a0a0a] underline">
+                  Enter a static repo path like /videos/run-cycle.mp4 or a valid https:// / http:// video URL.
+                </p>
+              )}
+              <p className="mt-2 border-l-2 border-[#0a0a0a] pl-3 text-xs text-[#404040] leading-relaxed">
+                Note: Raw <strong>.mp4</strong> files should be placed in <strong>public/videos/</strong> on GitHub first (then referenced as <strong>/videos/your-clip.mp4</strong>), or uploaded to an external host such as YouTube (including Unlisted YouTube / Shorts), Vimeo, or a direct HTTPS <strong>.mp4</strong> host before pasting the path or URL here.
               </p>
             </div>
-          )}
 
-          {mode === 'link' && (
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="work-video-url" className="block text-sm text-[#262626] mb-1">
-                  Video URL (YouTube, Vimeo, or direct .mp4 / .webm)
-                </label>
-                <input
-                  id="work-video-url"
-                  type="text"
-                  value={videoUrl}
-                  onChange={(e) => handleVideoUrlChange(e.target.value)}
-                  placeholder="https://youtu.be/... or https://vimeo.com/... or https://.../reel.mp4"
-                  maxLength={FIELD_LIMITS.urlMax}
-                  className="sketch-input"
-                />
-                {videoUrl.trim() && parsedPreview.kind === 'youtube' && (
-                  <p className="mt-1 text-xs text-[#404040]">YouTube embed detected.</p>
-                )}
-                {videoUrl.trim() && parsedPreview.kind === 'vimeo' && (
-                  <p className="mt-1 text-xs text-[#404040]">Vimeo embed detected.</p>
-                )}
-                {videoUrl.trim() && parsedPreview.kind === 'unknown' && (
-                  <p className="mt-1 text-xs text-[#0a0a0a] underline">
-                    Please enter a valid http:// or https:// URL, or a bundled /assets/aistudio/ path.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="work-thumb-url" className="block text-sm text-[#262626] mb-1">
-                  Cover image URL (optional — auto-fills for YouTube links)
-                </label>
-                <input
-                  id="work-thumb-url"
-                  type="text"
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
-                  placeholder="https://... (leave blank for a clean title card)"
-                  maxLength={FIELD_LIMITS.urlMax}
-                  className="sketch-input"
-                />
-              </div>
+            <div>
+              <label htmlFor="work-thumb-url" className="block text-sm text-[#262626] mb-1">
+                Cover image URL (optional — auto-fills for YouTube links)
+              </label>
+              <input
+                id="work-thumb-url"
+                type="text"
+                value={thumbnailUrl}
+                onChange={(e) => setThumbnailUrl(e.target.value)}
+                placeholder="https://... or /videos/run-cycle-poster.jpg (optional)"
+                maxLength={FIELD_LIMITS.urlMax}
+                className="sketch-input"
+              />
             </div>
-          )}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
@@ -552,7 +398,7 @@ export function AddWorkModal({
                 type="text"
                 value={software}
                 onChange={(e) => setSoftware(e.target.value)}
-                placeholder="Pencil, Paper, TVPaint, Toon Boom, Blender…"
+                placeholder="Pencil, Paper, Rough Animator, TVPaint, Toon Boom…"
                 maxLength={FIELD_LIMITS.softwareMax}
                 className="sketch-input"
               />
@@ -585,17 +431,15 @@ export function AddWorkModal({
               <span>Feature as lead card</span>
             </label>
 
-            {mode === 'link' && (
-              <label className="inline-flex items-center gap-2 cursor-pointer text-base">
-                <input
-                  type="checkbox"
-                  checked={published}
-                  onChange={(e) => setPublished(e.target.checked)}
-                  className="w-4 h-4 accent-[#0a0a0a]"
-                />
-                <span>Visible to visitors</span>
-              </label>
-            )}
+            <label className="inline-flex items-center gap-2 cursor-pointer text-base">
+              <input
+                type="checkbox"
+                checked={published}
+                onChange={(e) => setPublished(e.target.checked)}
+                className="w-4 h-4 accent-[#0a0a0a]"
+              />
+              <span>Visible to visitors</span>
+            </label>
           </div>
 
           {error && (
@@ -614,16 +458,14 @@ export function AddWorkModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || (mode === 'link' && !isAdmin)}
+              disabled={submitting || !isAdmin}
               className="sketch-btn-primary px-6 py-2 text-base disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {submitting
-                ? 'Saving…'
+                ? 'Saving to Firestore…'
                 : editingWork
                   ? 'Save changes'
-                  : mode === 'file'
-                    ? 'Add video to device'
-                    : 'Publish animation'}
+                  : 'Publish animation'}
             </button>
           </div>
         </form>

@@ -44,6 +44,7 @@ service cloud.firestore {
       return val is string && val.size() <= maxLen && (
         val == '' ||
         val.matches('^https?://[^\\s]+$') ||
+        val.matches('^/videos/([a-zA-Z0-9_\\-]+/)*[a-zA-Z0-9_\\-]+\\.(mp4|webm|mov|m4v|ogv)$') ||
         val.matches('^/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(mp4|webm|mov|m4v|ogv)$')
       );
     }
@@ -53,6 +54,7 @@ service cloud.firestore {
         val == '' ||
         val.matches('^https?://[^\\s]+$') ||
         val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
+        val.matches('^/videos/([a-zA-Z0-9_\\-]+/)*[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
         val.matches('^/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
       );
     }

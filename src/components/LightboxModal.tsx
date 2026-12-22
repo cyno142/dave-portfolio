@@ -68,13 +68,7 @@ export function LightboxModal({
                 <span className="tabular-nums">{work.duration}</span>
               </>
             )}
-            {work.isLocal && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>Saved on this device</span>
-              </>
-            )}
-            {!work.published && !work.isLocal && (
+            {!work.published && (
               <>
                 <span aria-hidden="true">·</span>
                 <span>Draft</span>
@@ -124,12 +118,13 @@ export function LightboxModal({
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
-          ) : parsed.kind === 'direct' || parsed.kind === 'local' ? (
+          ) : parsed.kind === 'direct' ? (
             <video
               key={parsed.src}
               src={parsed.src}
               poster={work.thumbnailUrl || undefined}
               controls
+              preload="metadata"
               autoPlay={Boolean(work.isBundled)}
               loop={work.category === 'Loops'}
               playsInline
@@ -167,7 +162,7 @@ export function LightboxModal({
               {work.fps && <span>{work.fps}</span>}
               {work.fps && work.software && <span aria-hidden="true">·</span>}
               {work.software && <span>{work.software}</span>}
-              {parsed.kind !== 'none' && parsed.kind !== 'local' && (
+              {parsed.kind !== 'none' && (
                 <>
                   <span aria-hidden="true">·</span>
                   <a
@@ -186,7 +181,7 @@ export function LightboxModal({
 
           {canEdit && (
             <div className="flex items-center gap-2 shrink-0">
-              {!work.isLocal && !work.isStarter && (
+              {!work.isStarter && (
                 <button
                   type="button"
                   onClick={() => onEdit(work)}
