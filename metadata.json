@@ -1,0 +1,6 @@
+{
+  "name": "Dave — Animation Portfolio",
+  "description": "A monochrome pencil-drawn animation portfolio for Dave featuring hand-sketched visuals, comic typography, video links, local video previews, and a fullscreen screening lightbox.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

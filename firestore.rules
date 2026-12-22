@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner() {
+      return request.auth != null &&
+        request.auth.token.email == 'royalblaq5@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isOptionalHttpUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://[^\\s]+$'));
+    }
+
+    function isOptionalContactLink(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' ||
+        val.matches('^https?://[^\\s]+$') ||
+        val.matches('^mailto:[^\\s]+$') ||
+        val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+      );
+    }
+
+    function isOptionalThumbUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' ||
+        val.matches('^https?://[^\\s]+$') ||
+        val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+      );
+    }
+
+    function isValidUid(val) {
+      return val is string && val.size() >= 1 && val.size() <= 128 && val.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'displayName', 'tagline', 'bio', 'showreelUrl', 'availability',
+          'location', 'instagramUrl', 'youtubeUrl', 'vimeoUrl', 'gmailUrl', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'displayName', 'tagline', 'bio', 'showreelUrl', 'availability',
+          'location', 'instagramUrl', 'youtubeUrl', 'vimeoUrl', 'gmailUrl', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.tagline is string && data.tagline.size() <= 120 &&
+        data.bio is string && data.bio.size() <= 600 &&
+        isOptionalHttpUrl(data.showreelUrl, 500) &&
+        data.availability is string && data.availability.size() <= 80 &&
+        data.location is string && data.location.size() <= 80 &&
+        isOptionalHttpUrl(data.instagramUrl, 300) &&
+        isOptionalHttpUrl(data.youtubeUrl, 300) &&
+        isOptionalHttpUrl(data.vimeoUrl, 300) &&
+        isOptionalContactLink(data.gmailUrl, 300) &&
+        isValidUid(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAnimationCategory(val) {
+      return val is string && val in ['2D Shorts', 'Character', 'Storyboards', 'Loops', 'Effects'];
+    }
+
+    function isValidAnimation(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'description', 'year', 'duration', 'fps',
+          'software', 'videoUrl', 'thumbnailUrl', 'featured', 'published',
+          'sortOrder', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'description', 'year', 'duration', 'fps',
+          'software', 'videoUrl', 'thumbnailUrl', 'featured', 'published',
+          'sortOrder', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        isValidAnimationCategory(data.category) &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.year is int && data.year >= 1990 && data.year <= 2035 &&
+        data.duration is string && data.duration.size() <= 20 &&
+        data.fps is string && data.fps.size() <= 24 &&
+        data.software is string && data.software.size() <= 120 &&
+        isOptionalHttpUrl(data.videoUrl, 500) &&
+        isOptionalThumbUrl(data.thumbnailUrl, 500) &&
+        data.featured is bool &&
+        data.published is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        isValidUid(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidProjectType(val) {
+      return val is string && val in [
+        'Short Film', 'Commercial', 'Character Animation', 'Music Video', 'Storyboard', 'Other'
+      ];
+    }
+
+    function isValidInquiryStatus(val) {
+      return val is string && val in ['new', 'read', 'archived'];
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'senderEmail', 'projectType',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'senderUid', 'senderName', 'senderEmail', 'projectType',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUid(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 160 &&
+        isValidProjectType(data.projectType) &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 1500 &&
+        isValidInquiryStatus(data.status) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // ---- Admins Allowlist (Owner read-only, no client writes) ----
+    match /admins/{userId} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    // ---- Public Studio Profile (Public read, Owner-only write) ----
+    match /profiles/{profileId} {
+      allow read: if true;
+      allow create: if isOwner() &&
+        isValidId(profileId) &&
+        profileId == 'dave' &&
+        isValidProfile(incoming());
+      allow update: if isOwner() &&
+        isValidId(profileId) &&
+        profileId == 'dave' &&
+        isValidProfile(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'tagline', 'bio', 'showreelUrl', 'availability',
+          'location', 'instagramUrl', 'youtubeUrl', 'vimeoUrl', 'gmailUrl', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isOwner() && isValidId(profileId) && profileId == 'dave';
+    }
+
+    // ---- Portfolio Animations (Public read, Owner-only write) ----
+    match /animations/{animationId} {
+      allow read: if true;
+      allow create: if isOwner() &&
+        isValidId(animationId) &&
+        isValidAnimation(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isOwner() &&
+        isValidId(animationId) &&
+        isValidAnimation(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'description', 'year', 'duration', 'fps',
+          'software', 'videoUrl', 'thumbnailUrl', 'featured', 'published',
+          'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isOwner() && isValidId(animationId);
+    }
+
+    // ---- Archived Inquiries (Strictly Owner-only read/write, PII isolated) ----
+    match /inquiries/{inquiryId} {
+      allow read: if isOwner();
+      allow create: if isOwner() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().senderEmail == request.auth.token.email &&
+        incoming().createdAt == request.time;
+      allow update: if isOwner() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().senderName == existing().senderName &&
+        incoming().senderEmail == existing().senderEmail &&
+        incoming().projectType == existing().projectType &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(inquiryId);
+    }
+  }
+}

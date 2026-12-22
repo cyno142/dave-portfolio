@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Public studio profile for Dave's animation portfolio.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Animator display name."
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short subtitle shown in hero section."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "About Dave paragraph."
+        },
+        "showreelUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://[^\\s]+)$",
+          "description": "Optional featured showreel video URL."
+        },
+        "availability": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Current commission or booking availability."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Animator base or working region."
+        },
+        "instagramUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://[^\\s]+)$",
+          "description": "Optional Instagram profile link."
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://[^\\s]+)$",
+          "description": "Optional YouTube channel link."
+        },
+        "vimeoUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://[^\\s]+)$",
+          "description": "Optional Vimeo profile link."
+        },
+        "gmailUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https?://[^\\s]+|mailto:[^\\s]+|[^@\\s]+@[^@\\s]+\\.[^@\\s]+)$",
+          "description": "Optional Gmail URL or email address."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who last updated the profile."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "displayName",
+        "tagline",
+        "bio",
+        "showreelUrl",
+        "availability",
+        "location",
+        "instagramUrl",
+        "youtubeUrl",
+        "vimeoUrl",
+        "gmailUrl",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AnimationWork": {
+      "title": "AnimationWork",
+      "description": "A published or draft animation entry in Dave's portfolio.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Title of the animation or sequence."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["2D Shorts", "Character", "Storyboards", "Loops", "Effects"],
+          "description": "Discipline category."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Notes on process, animation direction, or story."
+        },
+        "year": {
+          "type": "number",
+          "description": "Completion year between 1990 and 2035."
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Runtime formatted like 01:24."
+        },
+        "fps": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Frame rate notes like 24 fps or 12 fps on 2s."
+        },
+        "software": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Tools or medium used."
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://[^\\s]+)$",
+          "description": "YouTube, Vimeo, or direct video URL."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://[^\\s]+|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp))$",
+          "description": "Preview frame image URL or bundled sketch path."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the piece appears highlighted in the grid."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether public visitors can view the piece."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Numeric display order."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the creator/owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "description",
+        "year",
+        "duration",
+        "fps",
+        "software",
+        "videoUrl",
+        "thumbnailUrl",
+        "featured",
+        "published",
+        "sortOrder",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Commission or collaboration inquiry sent to Dave.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified sender."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Name of the sender."
+        },
+        "senderEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified email of the sender."
+        },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "Short Film",
+            "Commercial",
+            "Character Animation",
+            "Music Video",
+            "Storyboard",
+            "Other"
+          ],
+          "description": "Type of animation project."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500,
+          "description": "Project brief or message."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "read", "archived"],
+          "description": "Inbox triage state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when sent."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last triaged."
+        }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "senderEmail",
+        "projectType",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Privileged admin record used for portfolio management.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "description": "Role level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when granted."
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Public studio profile document (canonical ID: dave)."
+    },
+    "/animations/{animationId}": {
+      "schema": { "$ref": "#/entities/AnimationWork" },
+      "description": "Portfolio animation entries displayed in the monochrome gallery."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Private inbox of commission inquiries readable only by Dave (admin)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist (no client writes)."
+    }
+  }
+}
