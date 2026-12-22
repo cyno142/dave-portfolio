@@ -130,8 +130,10 @@ export function LightboxModal({
               src={parsed.src}
               poster={work.thumbnailUrl || undefined}
               controls
+              autoPlay={Boolean(work.isBundled)}
+              loop={work.category === 'Loops'}
               playsInline
-              className="w-full h-full object-contain bg-black"
+              className={`w-full h-full object-contain ${work.isBundled ? 'bg-white' : 'bg-black'}`}
             />
           ) : (
             <div className="relative w-full h-full">

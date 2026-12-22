@@ -34,6 +34,7 @@ import { StudioDrawer, type StudioTab } from './components/StudioDrawer';
 import {
   ADMIN_EMAIL,
   ANIMATION_CATEGORIES,
+  BUNDLED_WORKS,
   DEFAULT_PROFILE,
   PROFILE_DOC_ID,
   SKETCH_ASSETS,
@@ -74,6 +75,19 @@ function isAdminHashOrQuery(): boolean {
   return hash === '#admin' || params.get('admin') === '1';
 }
 
+const HIDDEN_BUNDLED_KEY = 'dave_hidden_bundled_works';
+
+function readHiddenBundledIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(HIDDEN_BUNDLED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -83,6 +97,7 @@ export default function App() {
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [cloudWorks, setCloudWorks] = useState<AnimationWork[]>([]);
   const [localRecords, setLocalRecords] = useState<LocalVideoRecord[]>([]);
+  const [hiddenBundledIds, setHiddenBundledIds] = useState<string[]>(() => readHiddenBundledIds());
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [loadingWorks, setLoadingWorks] = useState(true);
 
@@ -286,16 +301,31 @@ export default function App() {
     }
   }, [authReady, isAdmin, loadProfile, loadWorks, loadInquiries]);
 
-  // Displayed works: owner sees local device uploads + all cloud works; visitors see only published cloud works
+  // Bundled works stay visible for everyone unless replaced by a cloud work with the same title
+  // or hidden by the owner in this browser.
+  const visibleBundledWorks = useMemo<AnimationWork[]>(() => {
+    const cloudTitles = new Set(cloudWorks.map((w) => w.title.trim().toLowerCase()));
+    const hiddenSet = new Set(isAdmin ? hiddenBundledIds : []);
+    return BUNDLED_WORKS.filter(
+      (bw) => !hiddenSet.has(bw.id) && !cloudTitles.has(bw.title.trim().toLowerCase())
+    );
+  }, [cloudWorks, hiddenBundledIds, isAdmin]);
+
+  // Displayed works: owner sees local device uploads + bundled + all cloud works; visitors see bundled + published cloud works
   const allDisplayedWorks = useMemo<AnimationWork[]>(() => {
-    return isAdmin ? [...localWorks, ...cloudWorks] : cloudWorks;
-  }, [cloudWorks, localWorks, isAdmin]);
+    const shared = sortWorks([...visibleBundledWorks, ...cloudWorks]);
+    return isAdmin ? [...localWorks, ...shared] : shared;
+  }, [cloudWorks, localWorks, visibleBundledWorks, isAdmin]);
 
   const flipbookFrames = useMemo(
     () =>
       allDisplayedWorks
         .filter((w) => Boolean(w.thumbnailUrl.trim()))
-        .map((w) => ({ src: w.thumbnailUrl, label: w.title })),
+        .map((w) => ({
+          src: w.thumbnailUrl,
+          label: w.title,
+          fit: w.isBundled ? ('contain' as const) : ('cover' as const),
+        })),
     [allDisplayedWorks]
   );
 
@@ -374,7 +404,8 @@ export default function App() {
         throw new Error('Only the verified portfolio owner can publish animations.');
       }
 
-      if (payload.id) {
+      const isExistingCloudDoc = Boolean(payload.id && !payload.id.startsWith('bundled-'));
+      if (isExistingCloudDoc && payload.id) {
         const path = `animations/${payload.id}`;
         try {
           await updateDoc(doc(db, 'animations', payload.id), {
@@ -463,6 +494,21 @@ export default function App() {
         if (activeWorkId === work.id) setActiveWorkId(null);
         setPendingDelete(null);
         showToast('Local video removed.');
+        return;
+      }
+      if (work.isBundled) {
+        setHiddenBundledIds((prev) => {
+          const next = prev.includes(work.id) ? prev : [...prev, work.id];
+          try {
+            window.localStorage.setItem(HIDDEN_BUNDLED_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
+          return next;
+        });
+        if (activeWorkId === work.id) setActiveWorkId(null);
+        setPendingDelete(null);
+        showToast('Bundled animation hidden on this device.');
         return;
       }
       const path = `animations/${work.id}`;
@@ -863,7 +909,9 @@ export default function App() {
                       className="flex flex-col flex-1 text-left cursor-pointer"
                     >
                       <div
-                        className={`relative w-full overflow-hidden border-b-2 border-[#0a0a0a] bg-[#f4f4f4] ${
+                        className={`relative w-full overflow-hidden border-b-2 border-[#0a0a0a] ${
+                          work.isBundled ? 'bg-white' : 'bg-[#f4f4f4]'
+                        } ${
                           index === 0 && filteredWorks.length >= 3 && categoryFilter === 'All'
                             ? 'aspect-[16/10]'
                             : 'aspect-[4/3]'
@@ -872,6 +920,7 @@ export default function App() {
                         <SketchImage
                           src={work.thumbnailUrl}
                           alt={work.title}
+                          fit={work.isBundled ? 'contain' : 'cover'}
                           className="transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
@@ -1210,6 +1259,7 @@ export default function App() {
           initialTab={studioTab}
           profile={profile}
           cloudWorks={cloudWorks}
+          bundledWorks={visibleBundledWorks}
           localWorks={localWorks}
           inquiries={inquiries}
           onClose={() => setStudioOpen(false)}

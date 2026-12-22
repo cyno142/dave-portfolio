@@ -7,8 +7,8 @@ import {
 import {
   extractVideoMeta,
   formatBytes,
-  isValidOptionalHttpUrl,
   isValidOptionalThumbUrl,
+  isValidOptionalVideoUrl,
   parseVideoUrl,
 } from '../lib/video';
 import type { AnimationCategory, AnimationWork } from '../types';
@@ -244,12 +244,12 @@ export function AddWorkModal({
 
     const cleanVideoUrl = videoUrl.trim();
     const cleanThumbUrl = thumbnailUrl.trim();
-    if (cleanVideoUrl && !isValidOptionalHttpUrl(cleanVideoUrl)) {
-      setError('Video link must start with https:// or http://.');
+    if (cleanVideoUrl && !isValidOptionalVideoUrl(cleanVideoUrl)) {
+      setError('Video link must start with https://, http://, or use a bundled /assets/aistudio/ video path.');
       return;
     }
     if (cleanThumbUrl && !isValidOptionalThumbUrl(cleanThumbUrl)) {
-      setError('Thumbnail URL must start with https://, http://, or use a preset sketch frame.');
+      setError('Thumbnail URL must start with https://, http://, or use a bundled image path.');
       return;
     }
 
@@ -426,7 +426,7 @@ export function AddWorkModal({
                 </label>
                 <input
                   id="work-video-url"
-                  type="url"
+                  type="text"
                   value={videoUrl}
                   onChange={(e) => handleVideoUrlChange(e.target.value)}
                   placeholder="https://youtu.be/... or https://vimeo.com/... or https://.../reel.mp4"
@@ -441,7 +441,7 @@ export function AddWorkModal({
                 )}
                 {videoUrl.trim() && parsedPreview.kind === 'unknown' && (
                   <p className="mt-1 text-xs text-[#0a0a0a] underline">
-                    Please enter a valid http:// or https:// URL.
+                    Please enter a valid http:// or https:// URL, or a bundled /assets/aistudio/ path.
                   </p>
                 )}
               </div>

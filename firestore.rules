@@ -40,11 +40,20 @@ service cloud.firestore {
       );
     }
 
+    function isOptionalVideoUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' ||
+        val.matches('^https?://[^\\s]+$') ||
+        val.matches('^/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(mp4|webm|mov|m4v|ogv)$')
+      );
+    }
+
     function isOptionalThumbUrl(val, maxLen) {
       return val is string && val.size() <= maxLen && (
         val == '' ||
         val.matches('^https?://[^\\s]+$') ||
-        val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$') ||
+        val.matches('^/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
       );
     }
 
@@ -100,7 +109,7 @@ service cloud.firestore {
         data.duration is string && data.duration.size() <= 20 &&
         data.fps is string && data.fps.size() <= 24 &&
         data.software is string && data.software.size() <= 120 &&
-        isOptionalHttpUrl(data.videoUrl, 500) &&
+        isOptionalVideoUrl(data.videoUrl, 500) &&
         isOptionalThumbUrl(data.thumbnailUrl, 500) &&
         data.featured is bool &&
         data.published is bool &&

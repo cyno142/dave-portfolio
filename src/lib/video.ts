@@ -14,10 +14,22 @@ export function isValidOptionalHttpUrl(raw: string): boolean {
   return /^https?:\/\/[^\s]+$/i.test(trimmed);
 }
 
+export function isValidOptionalVideoUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (/^\/assets\/aistudio\/[a-zA-Z0-9_\-]+\.(mp4|webm|mov|m4v|ogv)$/.test(trimmed)) {
+    return true;
+  }
+  return isValidOptionalHttpUrl(trimmed);
+}
+
 export function isValidOptionalThumbUrl(raw: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed) return true;
-  if (/^\/src\/assets\/images\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp)$/.test(trimmed)) {
+  if (
+    /^\/src\/assets\/images\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp)$/.test(trimmed) ||
+    /^\/assets\/aistudio\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp)$/.test(trimmed)
+  ) {
     return true;
   }
   return isValidOptionalHttpUrl(trimmed);
@@ -47,6 +59,10 @@ export function parseVideoUrl(rawUrl: string): ParsedVideo {
 
   if (url.startsWith('blob:')) {
     return { kind: 'local', src: url };
+  }
+
+  if (/^\/assets\/aistudio\/[a-zA-Z0-9_\-]+\.(mp4|webm|mov|m4v|ogv)$/.test(url)) {
+    return { kind: 'direct', src: url };
   }
 
   if (!isValidOptionalHttpUrl(url)) {

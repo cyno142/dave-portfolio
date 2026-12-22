@@ -80,11 +80,13 @@ export function SketchImage({
   alt,
   className = '',
   monochrome = true,
+  fit = 'cover',
 }: {
   src: string;
   alt: string;
   className?: string;
   monochrome?: boolean;
+  fit?: 'cover' | 'contain';
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -96,13 +98,15 @@ export function SketchImage({
     return <FallbackSketchThumb title={alt} />;
   }
 
+  const fitClass = fit === 'contain' ? 'object-contain' : 'object-cover';
+
   return (
     <img
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`${monochrome ? 'monochrome-art ' : ''}object-cover w-full h-full ${className}`}
+      className={`${monochrome ? 'monochrome-art ' : ''}${fitClass} w-full h-full ${className}`}
     />
   );
 }
@@ -110,6 +114,7 @@ export function SketchImage({
 export interface FlipbookFrame {
   src: string;
   label: string;
+  fit?: 'cover' | 'contain';
 }
 
 /** Interactive pencil-test flipbook reel showing frames from Dave's own added works */
@@ -184,13 +189,17 @@ export function FlipbookPlayer({
 
   return (
     <div className="w-full">
-      <div className="relative aspect-[16/9] w-full overflow-hidden border-2 border-white bg-[#141414]">
+      <div
+        className={`relative aspect-[16/9] w-full overflow-hidden border-2 border-white ${
+          current.fit === 'contain' ? 'bg-white' : 'bg-[#141414]'
+        }`}
+      >
         <SketchImage
           src={current.src}
           alt={current.label}
-          className="w-full h-full object-cover"
+          fit={current.fit ?? 'cover'}
         />
-        <SketchCorners dark />
+        <SketchCorners dark={current.fit !== 'contain'} />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-white text-sm">
           <span className="truncate">{current.label}</span>
           <span className="tabular-nums text-white/85 whitespace-nowrap">

@@ -53,6 +53,8 @@ export interface AnimationWork {
   isStarter?: boolean;
   /** True only for videos stored in local browser IndexedDB on this device. */
   isLocal?: boolean;
+  /** True only for works bundled directly in the app assets so visitors can watch immediately. */
+  isBundled?: boolean;
 }
 
 export interface LocalVideoRecord {

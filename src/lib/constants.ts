@@ -1,4 +1,4 @@
-import type { AnimationCategory, Profile, ProjectType } from '../types';
+import type { AnimationCategory, AnimationWork, Profile, ProjectType } from '../types';
 
 export const ADMIN_EMAIL = 'royalblaq5@gmail.com';
 export const PROFILE_DOC_ID = 'dave';
@@ -61,3 +61,23 @@ export const DEFAULT_PROFILE: Profile = {
   gmailUrl: '',
   updatedBy: 'default',
 };
+
+export const BUNDLED_WORKS: AnimationWork[] = [
+  {
+    id: 'bundled-squashy-guy',
+    title: 'Squashy Guy',
+    category: 'Loops',
+    description: '',
+    year: 2026,
+    duration: '00:03',
+    fps: '24 frames on 2s',
+    software: 'Rough Animator',
+    videoUrl: '/assets/aistudio/squashy_guy_e9935040.mp4',
+    thumbnailUrl: '/assets/aistudio/squashy_guy_thumb.jpg',
+    featured: true,
+    published: true,
+    sortOrder: 0,
+    ownerId: 'bundled',
+    isBundled: true,
+  },
+];

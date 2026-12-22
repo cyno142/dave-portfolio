@@ -21,6 +21,7 @@ interface StudioDrawerProps {
   initialTab?: StudioTab;
   profile: Profile;
   cloudWorks: AnimationWork[];
+  bundledWorks?: AnimationWork[];
   localWorks: AnimationWork[];
   inquiries: Inquiry[];
   onClose: () => void;
@@ -40,6 +41,7 @@ export function StudioDrawer({
   initialTab = 'works',
   profile,
   cloudWorks,
+  bundledWorks = [],
   localWorks,
   inquiries,
   onClose,
@@ -181,7 +183,7 @@ export function StudioDrawer({
                 : 'bg-white text-[#0a0a0a] hover:bg-[#f4f4f4]'
             }`}
           >
-            Works ({cloudWorks.length + localWorks.length})
+            Works ({cloudWorks.length + bundledWorks.length + localWorks.length})
           </button>
           <button
             type="button"
@@ -228,11 +230,48 @@ export function StudioDrawer({
                 </button>
               </div>
 
-              {cloudWorks.length === 0 && (
+              {cloudWorks.length === 0 && bundledWorks.length === 0 && (
                 <div className="border-2 border-[#0a0a0a] bg-[#f7f7f7] p-4">
                   <p className="text-sm text-[#262626]">
                     No online animations published yet. Click <strong>Add Work</strong> to paste a YouTube, Vimeo, or direct video link.
                   </p>
+                </div>
+              )}
+
+              {bundledWorks.length > 0 && (
+                <div className="divide-y-2 divide-[#e5e5e5] border-y-2 border-[#0a0a0a]">
+                  {bundledWorks.map((work) => (
+                    <div key={work.id} className="py-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-base font-bold text-[#0a0a0a] truncate">
+                          {work.title}
+                        </p>
+                        <p className="text-xs text-[#525252] tabular-nums">
+                          {work.category} · {work.year}
+                          {work.duration ? ` · ${work.duration}` : ''}
+                          {work.fps ? ` · ${work.fps}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onEditWork(work)}
+                          aria-label="Edit animation"
+                          className="w-8 h-8 border border-[#0a0a0a] flex items-center justify-center cursor-pointer hover:bg-[#f0f0f0]"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteWork(work)}
+                          aria-label="Delete animation"
+                          className="w-8 h-8 border border-[#0a0a0a] flex items-center justify-center cursor-pointer hover:bg-[#f0f0f0]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
